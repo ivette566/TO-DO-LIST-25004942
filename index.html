@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>To-Do List</title>
+<meta name="claude:search" content="Aplicación móvil de lista de tareas. Permite agregar tareas con título, descripción y tipo (trabajo, casa, negocios), ver un resumen en la pantalla de inicio, marcar tareas como completadas, eliminarlas y ver su detalle. Diseño tipo app con navegación inferior. También conocida como to-do list o gestor de tareas.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f5f9;--card:#fff;--text:#1d2033;--muted:#6b7089;--line:#e3e5ee;--accent:#4f46e5;--accent-t:#fff;--ok:#16a34a;--danger:#dc2626;
+--trabajo:#2563eb;--casa:#d97706;--negocios:#7c3aed;color-scheme:light;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14151f;--card:#1e2030;--text:#eceefa;--muted:#9a9fba;--line:#2e3148;--accent:#818cf8;--accent-t:#14151f;--ok:#4ade80;--danger:#f87171;--trabajo:#60a5fa;--casa:#fbbf24;--negocios:#a78bfa;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14151f;--card:#1e2030;--text:#eceefa;--muted:#9a9fba;--line:#2e3148;--accent:#818cf8;--accent-t:#14151f;--ok:#4ade80;--danger:#f87171;--trabajo:#60a5fa;--casa:#fbbf24;--negocios:#a78bfa;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:84px}
+#app{max-width:480px;margin:0 auto;padding:16px}
+h1{font-size:1.5rem;margin:8px 0 16px}
+h2{font-size:1rem;margin:20px 0 8px;color:var(--muted);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.num{font-size:2.2rem;font-weight:700;line-height:1}
+.lbl{color:var(--muted);font-size:.85rem;margin-top:4px}
+.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:12px}
+.bar>i{display:block;height:100%;background:var(--ok)}
+.badge{display:inline-block;font-size:.72rem;font-weight:600;padding:2px 10px;border-radius:99px;border:1px solid currentColor}
+.t-trabajo{color:var(--trabajo)}.t-casa{color:var(--casa)}.t-negocios{color:var(--negocios)}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:12px 16px;background:var(--accent);color:var(--accent-t);font-weight:600}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+button.danger{background:transparent;color:var(--danger);border:1px solid var(--danger)}
+button.full{width:100%}
+label{display:block;font-weight:600;margin:14px 0 6px}
+input[type=text],textarea{width:100%;font:inherit;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+textarea{min-height:110px;resize:vertical}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{padding:10px 16px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--text);font-weight:600}
+.chip.on{background:var(--accent);color:var(--accent-t);border-color:var(--accent)}
+.err{color:var(--danger);font-size:.9rem;min-height:1.3em;margin:8px 0}
+.seg{display:flex;gap:8px;margin-bottom:12px}
+.seg button{flex:1}
+.item{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px}
+.item .body{flex:1;min-width:0;cursor:pointer}
+.item .ttl{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item.done .ttl{text-decoration:line-through;color:var(--muted)}
+.chk{width:30px;height:30px;padding:0;border-radius:50%;background:transparent;border:2px solid var(--muted);color:var(--accent-t);flex:none}
+.chk.on{background:var(--ok);border-color:var(--ok)}
+.x{padding:8px 10px;background:transparent;color:var(--danger);font-size:1.1rem}
+.empty{text-align:center;color:var(--muted);padding:32px 8px}
+.row{display:flex;gap:8px;margin-top:16px}.row>*{flex:1}
+.desc{white-space:pre-wrap;margin:12px 0}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav div{display:flex;width:100%;max-width:480px}
+nav button{flex:1;background:transparent;color:var(--muted);border-radius:0;padding:10px 4px;font-size:.78rem;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button span{font-size:1.3rem;line-height:1}
+nav button.on{color:var(--accent)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav><div id="nav"></div></nav>
+<script>
+const TYPES={trabajo:"Trabajo",casa:"Casa",negocios:"Negocios"};
+let tasks=[],view="inicio",sel=null,filter="pendientes",newType="trabajo",confirmId=null;
+function load(){try{const r=localStorage.getItem("todo.tasks");tasks=r?JSON.parse(r):[]}catch(e){tasks=[]}}
+function save(){try{localStorage.setItem("todo.tasks",JSON.stringify(tasks))}catch(e){}}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const badge=t=>`<span class="badge t-${t}">${TYPES[t]}</span>`;
+const fmt=ts=>new Date(ts).toLocaleDateString("es-GT",{day:"numeric",month:"short",year:"numeric"});
+const $=id=>document.getElementById(id);
+
+function go(v,id){view=v;if(id!==undefined)sel=id;confirmId=null;render();window.scrollTo(0,0)}
+
+function inicio(){
+  const p=tasks.filter(t=>!t.done),c=tasks.length-p.length,pct=tasks.length?Math.round(c/tasks.length*100):0;
+  const byType=Object.keys(TYPES).map(k=>`<div style="display:flex;justify-content:space-between;margin:6px 0">${badge(k)}<b>${p.filter(t=>t.type===k).length}</b></div>`).join("");
+  const next=p.slice(0,3).map(t=>`<div class="item"><div class="body" data-a="open" data-id="${t.id}"><div class="ttl">${esc(t.title)}</div>${badge(t.type)}</div></div>`).join("");
+  return `<h1>Mis tareas</h1>
+  <div class="grid"><div class="card"><div class="num">${p.length}</div><div class="lbl">Pendientes</div></div>
+  <div class="card"><div class="num" style="color:var(--ok)">${c}</div><div class="lbl">Completadas</div></div></div>
+  <div class="card"><div class="lbl">Progreso: ${pct}%</div><div class="bar"><i style="width:${pct}%"></i></div></div>
+  <h2>Pendientes por tipo</h2><div class="card">${byType}</div>
+  <h2>Próximas tareas</h2>${next||'<div class="empty">No tienes tareas pendientes.</div>'}
+  <button class="full" data-a="go" data-v="agregar">+ Agregar tarea</button>`;
+}
+function agregar(){
+  const chips=Object.keys(TYPES).map(k=>`<button class="chip ${newType===k?"on":""}" data-a="type" data-t="${k}">${TYPES[k]}</button>`).join("");
+  return `<h1>Nueva tarea</h1>
+  <label for="title">Título</label><input type="text" id="title" maxlength="80" placeholder="Ej. Enviar reporte mensual">
+  <label for="desc">Descripción</label><textarea id="desc" maxlength="500" placeholder="Detalles de la tarea"></textarea>
+  <label>Tipo</label><div class="chips">${chips}</div>
+  <div class="err" id="err"></div>
+  <button class="full" data-a="add">Guardar tarea</button>`;
+}
+function lista(){
+  const pend=filter==="pendientes",items=tasks.filter(t=>t.done!==pend);
+  const rows=items.map(t=>`<div class="item ${t.done?"done":""}">
+    <button class="chk ${t.done?"on":""}" data-a="toggle" data-id="${t.id}" aria-label="Marcar como ${t.done?"pendiente":"completada"}">${t.done?"✓":""}</button>
+    <div class="body" data-a="open" data-id="${t.id}"><div class="ttl">${esc(t.title)}</div>${badge(t.type)}</div>
+    <button class="x" data-a="del" data-id="${t.id}" aria-label="Eliminar">${confirmId===t.id?"¿Seguro?":"🗑"}</button></div>`).join("");
+  return `<h1>Lista de tareas</h1>
+  <div class="seg"><button class="${pend?"":"ghost"}" data-a="filter" data-f="pendientes">Pendientes</button>
+  <button class="${pend?"ghost":""}" data-a="filter" data-f="completadas">Completadas</button></div>
+  ${rows||`<div class="empty">${pend?"No hay tareas pendientes.":"Aún no has completado tareas."}</div>`}`;
+}
+function detalle(){
+  const t=tasks.find(x=>x.id===sel);
+  if(!t)return `<div class="empty">Tarea no encontrada.</div><button class="full" data-a="go" data-v="lista">Volver</button>`;
+  return `<button class="ghost" data-a="go" data-v="lista" style="margin-bottom:8px">← Volver</button>
+  <h1>${esc(t.title)}</h1>
+  <div class="card">${badge(t.type)}
+    <div class="lbl" style="margin-top:12px">Estado</div><b style="color:${t.done?"var(--ok)":"inherit"}">${t.done?"Completada":"Pendiente"}</b>
+    <div class="lbl" style="margin-top:12px">Descripción</div><div class="desc">${t.desc?esc(t.desc):'<span style="color:var(--muted)">Sin descripción</span>'}</div>
+    <div class="lbl">Creada el ${fmt(t.created)}</div></div>
+  <div class="row"><button data-a="toggle" data-id="${t.id}">${t.done?"Marcar pendiente":"Marcar completada"}</button>
+  <button class="danger" data-a="del" data-id="${t.id}">${confirmId===t.id?"¿Seguro?":"Eliminar"}</button></div>`;
+}
+function render(){
+  $("app").innerHTML={inicio,agregar,lista,detalle}[view]();
+  const tab=view==="detalle"?"lista":view;
+  $("nav").innerHTML=[["inicio","🏠","Inicio"],["agregar","➕","Agregar"],["lista","📋","Lista"]]
+    .map(([v,i,l])=>`<button class="${tab===v?"on":""}" data-a="go" data-v="${v}"><span>${i}</span>${l}</button>`).join("");
+}
+document.addEventListener("click",e=>{
+  const el=e.target.closest("[data-a]");if(!el)return;
+  const a=el.dataset.a,id=el.dataset.id;
+  if(a==="go")go(el.dataset.v);
+  else if(a==="open")go("detalle",id);
+  else if(a==="filter"){filter=el.dataset.f;confirmId=null;render()}
+  else if(a==="type"){newType=el.dataset.t;document.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c.dataset.t===newType))}
+  else if(a==="toggle"){const t=tasks.find(x=>x.id===id);if(t){t.done=!t.done;save();render()}}
+  else if(a==="del"){
+    if(confirmId!==id){confirmId=id;render();return}
+    tasks=tasks.filter(x=>x.id!==id);save();confirmId=null;go(view==="detalle"?"lista":view);
+  }
+  else if(a==="add"){
+    const title=$("title").value.trim(),desc=$("desc").value.trim();
+    if(!title){$("err").textContent="El título es obligatorio.";$("title").focus();return}
+    tasks.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),title,desc,type:newType,done:false,created:Date.now()});
+    save();filter="pendientes";go("lista");
+  }
+});
+load();render();
+</script>
+</body>
+</html>
